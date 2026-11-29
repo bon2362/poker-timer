@@ -3,11 +3,12 @@ name: Keep test Supabase awake
 # Supabase pauses a free project after 7 days without requests, and after
 # 90 days paused it can no longer be restored. The test project
 # (poker-timer-test) is used only by e2e tests, so it can sit idle for months.
-# This job sends one read request every 3 days so the project never pauses.
+# This job sends several read requests every day so the project has enough
+# database activity to avoid being paused.
 
 on:
   schedule:
-    - cron: '0 6 */3 * *'
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,14 +18,20 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Read one row from the test database
+      - name: Read rows from the test database
         run: |
-          status=$(curl -sS -o /dev/null -w "%{http_code}" \
-            "$SUPABASE_URL/rest/v1/app_config?select=id&limit=1" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
-          echo "Supabase answered HTTP $status"
-          test "$status" = "200"
+          for request in 1 2 3; do
+            status=$(curl -sS -o /dev/null -w "%{http_code}" \
+              "$SUPABASE_URL/rest/v1/app_config?select=id&limit=1" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+            echo "Supabase request $request answered HTTP $status"
+            if [ "$status" != "200" ]; then
+              echo "::error::Supabase keepalive request $request failed with HTTP $status"
+              exit 1
+            fi
+            [ "$request" = "3" ] || sleep 60
+          done
         env:
           # Test Supabase project (poker-timer-test), never production.
           SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
