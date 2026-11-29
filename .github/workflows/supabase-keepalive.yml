@@ -1,10 +1,10 @@
 name: Keep test Supabase awake
 
-# Supabase pauses a free project after 7 days without requests, and after
-# 90 days paused it can no longer be restored. The test project
+# Supabase may pause a free project with insufficient activity over 7 days.
+# The test project
 # (poker-timer-test) is used only by e2e tests, so it can sit idle for months.
 # This job sends several read requests every day so the project has enough
-# database activity to avoid being paused.
+# database activity, though this does not guarantee it will remain active.
 
 on:
   schedule:
